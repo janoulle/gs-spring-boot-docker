@@ -48,6 +48,7 @@ jobs:
           for project in initial complete; do
             (cd "$project" && ./mvnw --batch-mode --no-transfer-progress verify -Dspring-boot.repackage.skip="$([ "$project" = initial ] && echo true || echo false)")
             (cd "$project" && ./gradlew --no-daemon --no-scan --console=plain dependencies --write-locks)
+            git diff --exit-code -- "$project/gradle.lockfile"
             (cd "$project" && ./gradlew --no-daemon --no-scan --console=plain classes test)
             if [ "$project" = complete ]; then (cd "$project" && ./gradlew --no-daemon --no-scan --console=plain bootJar); fi
             mvn --batch-mode --no-transfer-progress -f "$project/pom.xml" org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom -DincludeTestScope=true -DschemaVersion=1.6 -DoutputFormat=json -DskipAttach=true
@@ -69,13 +70,6 @@ jobs:
           done
           docker logs "$container"
           exit 1
-      - name: Preserve resolved Gradle lock candidates for review
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: gradle-lock-candidates
-          path: |
-            initial/gradle.lockfile
-            complete/gradle.lockfile
       - name: Prepare the verified scanner and public databases
         shell: bash
         run: |
