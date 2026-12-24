@@ -41,36 +41,15 @@ jobs:
           gradle-version: '9.9.4'
           cache-disabled: true
           add-job-summary: never
-      - name: Generate maintained wrapper candidates
-        shell: bash
-        run: |
-          set -euo pipefail
-          for project in initial complete; do
-            mvn --batch-mode --no-transfer-progress -f "$project/pom.xml" org.apache.maven.plugins:maven-wrapper-plugin:3.3.4:wrapper -Dtype=only-script -Dmaven=3.10.3
-            gradle --no-daemon --no-scan --console=plain -p "$project" wrapper --gradle-version 9.9.4 --distribution-type bin --gradle-distribution-sha256-sum b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b
-          done
-      - name: Preserve generated wrapper candidates for review
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: wrapper-candidates
-          include-hidden-files: true
-          path: |
-            initial/mvnw*
-            complete/mvnw*
-            initial/.mvn/wrapper/maven-wrapper.properties
-            complete/.mvn/wrapper/maven-wrapper.properties
-            initial/gradlew*
-            complete/gradlew*
-            initial/gradle/wrapper/*
-            complete/gradle/wrapper/*
       - name: Build both supported paths and resolve the Maven graphs
         shell: bash
         run: |
           set -euo pipefail
           for project in initial complete; do
-            mvn --batch-mode --no-transfer-progress -f "$project/pom.xml" verify -Dspring-boot.repackage.skip="$([ "$project" = initial ] && echo true || echo false)"
-            gradle --no-daemon --no-scan --console=plain -p "$project" classes test
-            if [ "$project" = complete ]; then gradle --no-daemon --no-scan --console=plain -p "$project" bootJar; fi
+            (cd "$project" && ./mvnw --batch-mode --no-transfer-progress verify -Dspring-boot.repackage.skip="$([ "$project" = initial ] && echo true || echo false)")
+            (cd "$project" && ./gradlew --no-daemon --no-scan --console=plain dependencies --write-locks)
+            (cd "$project" && ./gradlew --no-daemon --no-scan --console=plain classes test)
+            if [ "$project" = complete ]; then (cd "$project" && ./gradlew --no-daemon --no-scan --console=plain bootJar); fi
             mvn --batch-mode --no-transfer-progress -f "$project/pom.xml" org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom -DincludeTestScope=true -DschemaVersion=1.6 -DoutputFormat=json -DskipAttach=true
             mkdir -p "$RUNNER_TEMP/osv-extra/$project"
             cp "$project/target/bom.json" "$RUNNER_TEMP/osv-extra/$project/bom.json"
@@ -90,6 +69,13 @@ jobs:
           done
           docker logs "$container"
           exit 1
+      - name: Preserve resolved Gradle lock candidates for review
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: gradle-lock-candidates
+          path: |
+            initial/gradle.lockfile
+            complete/gradle.lockfile
       - name: Prepare the verified scanner and public databases
         shell: bash
         run: |

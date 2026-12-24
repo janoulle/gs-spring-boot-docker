@@ -30,8 +30,9 @@ Hosted validation builds the Maven and Gradle paths, tests the complete
 endpoint, and generates a standard CycloneDX list of direct and transitive
 Maven dependencies, including tests. The audit uses whole public databases
 and networking disabled while scanning. No dependency list is sent to an
-online scanner. Gradle resolution is separately tested; its exact graph must
-also be reviewed when its declarations differ from Maven.
+online scanner. Gradle resolves and audits its own dependency locks as well.
+Regenerate each project lock with `./gradlew dependencies --write-locks` when
+dependencies change, review it and commit it through a PR.
 
 The migration follows the maintained Spring guide's Boot 4 build and test
 patterns, adapted to preserve this sample's package and endpoint. See

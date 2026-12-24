@@ -22,3 +22,5 @@ dependencies {
 
 tasks.named('test') { useJUnitPlatform() }
 tasks.named('bootJar') { archiveBaseName = 'gs-spring-boot-docker' }
+
+dependencyLocking { lockAllConfigurations() }
