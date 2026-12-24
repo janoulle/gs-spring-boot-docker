@@ -79,7 +79,17 @@ jobs:
         working-directory: complete
         run: |
           docker build --network=none --tag local/spring-sample .
-          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges local/spring-sample java -version
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges --entrypoint java local/spring-sample -version
+          container=$(docker run --detach --network=none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m --cap-drop=ALL --security-opt=no-new-privileges --pids-limit 128 local/spring-sample)
+          trap 'docker rm --force "$container" >/dev/null' EXIT
+          for attempt in $(seq 1 30); do
+            if timeout 3 docker exec "$container" bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET / HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; cat <&3' > "$RUNNER_TEMP/container-response.txt" 2>/dev/null && grep --fixed-strings 'Hello Docker World' "$RUNNER_TEMP/container-response.txt"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$container"
+          exit 1
       - name: Prepare the verified scanner and public databases
         shell: bash
         run: |
